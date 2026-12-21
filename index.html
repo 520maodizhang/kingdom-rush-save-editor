@@ -234,7 +234,7 @@
         <tr><td><code>levels[N][1]</code> 难度记录</td><td><span class="tag care">谨慎</span></td><td>该关最高难度记录。改错可能导致关卡状态异常，建议只配合星星一起改。</td></tr>
         <tr><td><code>upgrades.*</code> 塔升级</td><td><span class="tag safe">安全</span></td><td>弓箭手 / 兵营 / 法师 / 工程师 / 火雨 / 援军 的等级，游戏内升级面板可见。</td></tr>
         <tr><td><code>heroes.*.xp</code> 英雄经验</td><td><span class="tag safe">安全</span></td><td>13 位英雄各自经验。当前全为 0，拉满后英雄等级/属性会提升。</td></tr>
-        <tr><td><code>heroes.selected</code></td><td><span class="tag safe">安全</span></td><td>当前出战英雄 ID，换人用。</td></tr>
+        <tr><td><code>heroes.selected</code> 出战英雄</td><td><span class="tag safe">安全</span></td><td>编辑器里做成<strong>下拉选择</strong>，直接选看得懂的英雄名，不用手输 ID。底层仍是存档里的英雄 ID。</td></tr>
         <tr><td><code>achievements.*</code> 成就</td><td><span class="tag care">谨慎</span></td><td>成就开关，设 true 直接点亮。可能连带触发成就奖励弹窗。</td></tr>
         <tr><td><code>achievement_counters.*</code></td><td><span class="tag care">谨慎</span></td><td>成就进度计数（击杀数等）。改很大数字可能让成就瞬间达成。</td></tr>
         <tr><td><code>seen.*</code> 已见标记</td><td><span class="tag care">谨慎</span></td><td>教程/敌人/塔的图鉴标记。全设已见可关掉新手提示，但也可能跳过说明。</td></tr>
@@ -470,6 +470,17 @@ const UPGRADE_LABELS = {
   archers: '弓箭手', barracks: '兵营', engineers: '工程师',
   mages: '法师', rain: '火雨', reinforcements: '援军'
 };
+// 英雄 ID → 通用中文名（译名以游戏内实际显示为准）
+const HERO_NAMES = {
+  hero_gerald: '杰拉尔德', hero_alleria: '艾蕾莉亚', hero_bolin: '博林',
+  hero_denas: '德纳斯', hero_elora: '艾洛拉', hero_hacksaw: '哈克索',
+  hero_ignus: '伊格尼斯', hero_ingvar: '英格瓦', hero_magnus: '马格努斯',
+  hero_malik: '马利克', hero_oni: '鬼武者', hero_thor: '托尔',
+  hero_10yr: '十周年纪念英雄'
+};
+function heroLabel(id) {
+  return (HERO_NAMES[id] || String(id).replace(/^hero_/, '')) + '（' + id + '）';
+}
 
 function buildGroups(root) {
   const groups = [];
@@ -507,18 +518,30 @@ function buildGroups(root) {
 
   // 英雄
   const heroFields = [];
-  heroFields.push(mkField('heroes.selected', '当前英雄', '出战英雄 ID，如 hero_gerald', 'string'));
   const statusNode = getNode(root, 'heroes.status');
+  const heroIds = statusNode && statusNode.type === 'table'
+    ? statusNode.entries.filter(e => e.value && e.value.type === 'table').map(e => String(e.key))
+    : [];
+  const selectedNode = getNode(root, 'heroes.selected');
+  // 若当前值不在列表里也补进去，避免下拉显示空
+  if (selectedNode && selectedNode.value && heroIds.indexOf(String(selectedNode.value)) === -1) {
+    heroIds.unshift(String(selectedNode.value));
+  }
+  heroFields.push({
+    path: 'heroes.selected', label: '当前出战英雄',
+    hint: '从列表选，不用手输 ID；译名以游戏内显示为准',
+    type: 'select', options: heroIds.map(id => ({ value: id, label: heroLabel(id) }))
+  });
   if (statusNode && statusNode.type === 'table') {
     for (const e of statusNode.entries) {
-      const nm = String(e.key).replace(/^hero_/, '');
-      heroFields.push(mkField('heroes.status.' + e.key + '.xp', '英雄 ' + nm + ' · 经验',
+      const nm = HERO_NAMES[String(e.key)] || String(e.key).replace(/^hero_/, '');
+      heroFields.push(mkField('heroes.status.' + e.key + '.xp', nm + ' · 经验',
         '经验拉满可提升英雄等级与属性', 'number', 0, 999999));
-      heroFields.push(mkField('heroes.status.' + e.key + '.skills', '英雄 ' + nm + ' · 技能',
+      heroFields.push(mkField('heroes.status.' + e.key + '.skills', nm + ' · 技能',
         '技能表（当前多为空，不建议手动改）', 'readonly'));
     }
   }
-  groups.push({ name: '英雄', icon: '⚔', desc: '经验与出战英雄', fields: heroFields, collapsed: true });
+  groups.push({ name: '英雄', icon: '⚔', desc: '出战英雄下拉选择 + 经验', fields: heroFields, collapsed: true });
 
   // 成就
   const achNode = getNode(root, 'achievements');
@@ -605,6 +628,17 @@ function renderField(f) {
     sel.value = node && node.value ? 'true' : 'false';
     sel.dataset.input = '1';
     c2.appendChild(sel);
+  } else if (f.type === 'select') {
+    const sel = document.createElement('select');
+    for (const opt of (f.options || [])) {
+      const o = document.createElement('option');
+      o.value = opt.value;
+      o.textContent = opt.label;
+      sel.appendChild(o);
+    }
+    sel.value = node ? String(node.value) : '';
+    sel.dataset.input = '1';
+    c2.appendChild(sel);
   } else {
     const inp = document.createElement('input');
     inp.type = f.type === 'number' ? 'number' : 'text';
@@ -634,6 +668,7 @@ function applyField(f, row) {
   const input = row.querySelector('[data-input]');
   let val;
   if (f.type === 'boolean') val = { type: 'boolean', value: input.value === 'true' };
+  else if (f.type === 'select') val = { type: 'string', value: input.value };
   else if (f.type === 'number') {
     const n = Number(input.value);
     if (!Number.isFinite(n)) { toast('请输入有效数字'); return; }
