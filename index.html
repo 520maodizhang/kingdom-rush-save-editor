@@ -192,7 +192,8 @@
       <button class="quick" data-act="gems"><b>💎 宝石 → 9999</b><span>商店/内购面板显示</span></button>
       <button class="quick" data-act="stars"><b>★ 全部关卡 → 3 星</b><span>选关地图直接看到</span></button>
       <button class="quick" data-act="upgrades"><b>🗼 防御塔升级 → 4</b><span>弓/兵/法/工程师/火雨</span></button>
-      <button class="quick" data-act="xp"><b>⚔ 英雄经验 → 9999</b><span>全部英雄拉满</span></button>
+      <button class="quick" data-act="xp-max"><b>⚔ 英雄 → 满级 115300</b><span>Max LV（社区数据，需实测）</span></button>
+      <button class="quick" data-act="xp-near"><b>⚔ 英雄 → 115299</b><span>临近满级，不卡"升到10级"成就</span></button>
       <button class="quick" data-act="achv"><b>🏆 成就 → 全解锁</b><span>所有成就设为已达成</span></button>
       <button class="quick" data-act="seen"><b>👁 图鉴 → 全已见</b><span>关掉教程提示</span></button>
       <button class="quick" data-act="reset"><b>↩ 恢复原值</b><span>撤销本页所有修改</span></button>
@@ -233,7 +234,7 @@
         <tr><td><code>levels[N].stars</code> 星星</td><td><span class="tag safe">安全</span></td><td><strong>选关地图每关上方直接显示 1~3 颗星</strong>，最直观的验证项。本次就是改它验证成功的。</td></tr>
         <tr><td><code>levels[N][1]</code> 难度记录</td><td><span class="tag care">谨慎</span></td><td>该关最高难度记录。改错可能导致关卡状态异常，建议只配合星星一起改。</td></tr>
         <tr><td><code>upgrades.*</code> 塔升级</td><td><span class="tag safe">安全</span></td><td>弓箭手 / 兵营 / 法师 / 工程师 / 火雨 / 援军 的等级，游戏内升级面板可见。</td></tr>
-        <tr><td><code>heroes.*.xp</code> 英雄经验</td><td><span class="tag safe">安全</span></td><td>13 位英雄各自经验。当前全为 0，拉满后英雄等级/属性会提升。</td></tr>
+        <tr><td><code>heroes.*.xp</code> 英雄经验/等级</td><td><span class="tag care">谨慎</span></td><td>13 位英雄各自经验，XP 越多等级越高。社区数据：<strong>满级约 115300 XP</strong>；想满级又不卡"升到10级"成就可填 <code>115299</code>。<strong>但初代每场战斗从 1 级重升、战斗后不保留等级</strong>——这个 XP 改动的实际效果<strong>需进游戏实测</strong>（KR5/KR6 是存档保留等级，初代不一定）。快捷按钮已提供"满级/临近满级"两档。</td></tr>
         <tr><td><code>heroes.selected</code> 出战英雄</td><td><span class="tag safe">安全</span></td><td>编辑器里做成<strong>下拉选择</strong>，直接选看得懂的英雄名，不用手输 ID。底层仍是存档里的英雄 ID。</td></tr>
         <tr><td><code>achievements.*</code> 成就</td><td><span class="tag care">谨慎</span></td><td>成就开关，设 true 直接点亮。可能连带触发成就奖励弹窗。</td></tr>
         <tr><td><code>achievement_counters.*</code></td><td><span class="tag care">谨慎</span></td><td>成就进度计数（击杀数等）。改很大数字可能让成就瞬间达成。</td></tr>
@@ -535,8 +536,8 @@ function buildGroups(root) {
   if (statusNode && statusNode.type === 'table') {
     for (const e of statusNode.entries) {
       const nm = HERO_NAMES[String(e.key)] || String(e.key).replace(/^hero_/, '');
-      heroFields.push(mkField('heroes.status.' + e.key + '.xp', nm + ' · 经验',
-        '经验拉满可提升英雄等级与属性', 'number', 0, 999999));
+      heroFields.push(mkField('heroes.status.' + e.key + '.xp', nm + ' · 经验/等级',
+        'XP 越多等级越高；满级≈115300（社区数据，需实测）。注意初代每场战斗从1级重升', 'number', 0, 200000));
       heroFields.push(mkField('heroes.status.' + e.key + '.skills', nm + ' · 技能',
         '技能表（当前多为空，不建议手动改）', 'readonly'));
     }
@@ -755,9 +756,10 @@ function runQuick(act) {
     const up = getNode(currentRoot, 'upgrades');
     if (up) for (const e of up.entries) quickSet('upgrades.' + e.key, 4, '升级');
   }
-  if (act === 'xp') {
+  if (act === 'xp-max' || act === 'xp-near') {
+    const xp = act === 'xp-max' ? 115300 : 115299;
     const hs = getNode(currentRoot, 'heroes.status');
-    if (hs) for (const e of hs.entries) quickSet('heroes.status.' + e.key + '.xp', 9999, '经验');
+    if (hs) for (const e of hs.entries) quickSet('heroes.status.' + e.key + '.xp', xp, '经验');
   }
   if (act === 'achv') {
     const ac = getNode(currentRoot, 'achievements');
