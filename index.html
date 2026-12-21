@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kingdom Rush 存档编辑器</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --gold: #b8862b;
+    --gold-soft: #fdf6e7;
+    --blue: #2b4a73;
+    --blue-soft: #eaf1fa;
+    --green: #1f8a5b;
+    --green-soft: #e8f6ef;
+    --red: #c0392b;
+    --red-soft: #fdecea;
+    --shadow: 0 1px 3px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    background: linear-gradient(135deg, #1e3355 0%, #2b4a73 55%, #3a5f8f 100%);
+    color: #fff;
+    padding: 26px 20px 22px;
+    box-shadow: 0 4px 18px rgba(30,51,85,.25);
+  }
+  header .wrap { max-width: 1120px; margin: 0 auto; }
+  header h1 { margin: 0 0 6px; font-size: 24px; font-weight: 700; letter-spacing: .5px; }
+  header h1 .gem { color: #ffd66b; }
+  header p { margin: 0; color: #c7d6ea; font-size: 13px; }
+  header .badge {
+    display: inline-block; margin-top: 12px; padding: 3px 10px; border-radius: 20px;
+    background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.2);
+    font-size: 12px; color: #e8f0fb;
+  }
+  main { max-width: 1120px; margin: 0 auto; padding: 22px 20px 60px; }
+  section { margin-bottom: 18px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow); padding: 18px 20px;
+  }
+  .card h2 {
+    margin: 0 0 4px; font-size: 16px; font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card h2 .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 6px; background: var(--blue-soft);
+    color: var(--blue); font-size: 12px;
+  }
+  .card .sub { color: var(--muted); font-size: 12px; margin: 0 0 14px; }
+  /* drop zone */
+  #drop {
+    border: 2px dashed #c3cede; border-radius: 10px; padding: 26px 20px;
+    text-align: center; background: #fafbfd; transition: .18s; cursor: pointer;
+  }
+  #drop:hover, #drop.over { border-color: var(--gold); background: var(--gold-soft); }
+  #drop .big { font-size: 15px; font-weight: 600; }
+  #drop .sm { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .file-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .btn {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    transition: .15s; font-weight: 600;
+  }
+  .btn:hover { border-color: #b9c3d1; background: #f8fafc; }
+  .btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .btn.primary:hover { background: #223d61; }
+  .btn.gold { background: var(--gold); color: #fff; border-color: var(--gold); }
+  .btn.gold:hover { background: #9e7424; }
+  .btn.ghost-green { background: var(--green-soft); color: var(--green); border-color: #bfe3d1; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .file-name { font-size: 12px; color: var(--muted); }
+  .status { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 20px; }
+  .status.ok { background: var(--green-soft); color: var(--green); }
+  .status.err { background: var(--red-soft); color: var(--red); }
+  /* quick actions */
+  .quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+  .quick {
+    text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+    background: #fff; cursor: pointer; transition: .15s;
+  }
+  .quick:hover { border-color: var(--gold); background: var(--gold-soft); transform: translateY(-1px); }
+  .quick b { display: block; font-size: 13px; }
+  .quick span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  /* groups */
+  .group { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+  .group > summary {
+    padding: 12px 16px; background: #fafbfd; cursor: pointer; font-weight: 700;
+    font-size: 14px; display: flex; align-items: center; gap: 9px; user-select: none;
+  }
+  .group > summary:hover { background: #f3f5f9; }
+  .group > summary .cnt {
+    margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 500;
+  }
+  .group .gdesc { padding: 8px 16px 0; font-size: 12px; color: var(--muted); }
+  .fields { padding: 10px 16px 16px; }
+  .field {
+    display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(120px, 1.4fr) 96px 80px;
+    gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px dashed #edf0f4;
+  }
+  .field:last-child { border-bottom: 0; }
+  .field .label { font-size: 13px; font-weight: 600; }
+  .field .hint { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .field .now { font-size: 12px; color: var(--muted); }
+  .field .now b { color: var(--ink); font-family: ui-monospace, Consolas, monospace; }
+  .field input, .field select {
+    width: 100%; padding: 6px 8px; border: 1px solid #d5dce6; border-radius: 7px;
+    font-size: 13px; font-family: ui-monospace, Consolas, monospace;
+  }
+  .field input:focus, .field select:focus { outline: 2px solid var(--blue-soft); border-color: var(--blue); }
+  .field input[readonly] { background: #f4f6f9; color: var(--muted); }
+  .field .apply { padding: 6px 8px; font-size: 12px; }
+  .field.changed .label::after {
+    content: "已改"; margin-left: 6px; font-size: 10px; color: #fff;
+    background: var(--gold); padding: 1px 6px; border-radius: 10px; font-weight: 600;
+  }
+  /* export */
+  .export-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .changelog { margin-top: 14px; font-size: 12px; }
+  .changelog table { width: 100%; border-collapse: collapse; }
+  .changelog th, .changelog td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+  .changelog th { color: var(--muted); font-weight: 600; }
+  .changelog code { font-family: ui-monospace, Consolas, monospace; }
+  .warn {
+    background: var(--red-soft); border: 1px solid #f5c6c0; color: #8d2d22;
+    padding: 10px 12px; border-radius: 8px; font-size: 12px; margin-bottom: 12px;
+  }
+  /* help table */
+  table.help { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.help th, table.help td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  table.help th { background: #fafbfd; color: var(--muted); font-weight: 600; }
+  table.help code { font-family: ui-monospace, Consolas, monospace; background: #f3f5f9; padding: 1px 5px; border-radius: 4px; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+  .tag.safe { background: var(--green-soft); color: var(--green); }
+  .tag.care { background: var(--gold-soft); color: var(--gold); }
+  .tag.ro { background: #eef0f3; color: var(--muted); }
+  /* toast */
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 8px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: .25s; z-index: 50;
+    box-shadow: 0 8px 24px rgba(0,0,0,.2);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .hidden { display: none !important; }
+  footer { text-align: center; color: var(--muted); font-size: 11px; padding: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1><span class="gem">◆</span> Kingdom Rush 存档编辑器</h1>
+    <p>离线 · 单文件 · 不上传任何数据 —— 改宝石 / 星星 / 升级 / 英雄 / 成就，可视化操作并自动导出</p>
+    <span class="badge">支持版本 kr1-desktop-6.4.46 · 存档 slot_1.lua</span>
+  </div>
+</header>
+
+<main>
+  <!-- 1. 载入 -->
+  <section class="card">
+    <h2><span class="num">1</span> 载入存档</h2>
+    <p class="sub">选择或拖入 <code>slot_1.lua</code>。默认位置：<code>C:\Users\&lt;用户名&gt;\AppData\Roaming\kingdom_rush\slot_1.lua</code></p>
+    <div id="drop">
+      <div class="big">把 slot_1.lua 拖到这里，或点击选择文件</div>
+      <div class="sm">也可以先点右侧按钮载入示例，熟悉界面</div>
+    </div>
+    <div class="file-row">
+      <button class="btn" id="btnPick">选择文件</button>
+      <button class="btn" id="btnDemo">载入示例存档</button>
+      <input type="file" id="fileInput" accept=".lua,.txt" class="hidden">
+      <span class="file-name" id="fileName">未载入文件</span>
+      <span class="status hidden" id="status"></span>
+    </div>
+  </section>
+
+  <!-- 2. 快捷 -->
+  <section class="card hidden" id="quickSec">
+    <h2><span class="num">2</span> 一键快捷修改</h2>
+    <p class="sub">点点按钮就改好，再点第 4 步导出。改完都能手动微调。</p>
+    <div class="quick-grid">
+      <button class="quick" data-act="gems"><b>💎 宝石 → 9999</b><span>商店/内购面板显示</span></button>
+      <button class="quick" data-act="stars"><b>★ 全部关卡 → 3 星</b><span>选关地图直接看到</span></button>
+      <button class="quick" data-act="upgrades"><b>🗼 防御塔升级 → 4</b><span>弓/兵/法/工程师/火雨</span></button>
+      <button class="quick" data-act="xp"><b>⚔ 英雄经验 → 9999</b><span>全部英雄拉满</span></button>
+      <button class="quick" data-act="achv"><b>🏆 成就 → 全解锁</b><span>所有成就设为已达成</span></button>
+      <button class="quick" data-act="seen"><b>👁 图鉴 → 全已见</b><span>关掉教程提示</span></button>
+      <button class="quick" data-act="reset"><b>↩ 恢复原值</b><span>撤销本页所有修改</span></button>
+    </div>
+  </section>
+
+  <!-- 3. 字段 -->
+  <section class="card hidden" id="fieldsSec">
+    <h2><span class="num">3</span> 逐项编辑 <span id="changeCount" style="font-size:12px;color:var(--muted);font-weight:500"></span></h2>
+    <p class="sub">每项都标了"在游戏哪里能看到"。改完点该项的"应用"。</p>
+    <div id="groups"></div>
+  </section>
+
+  <!-- 4. 导出 -->
+  <section class="card hidden" id="exportSec">
+    <h2><span class="num">4</span> 导出存档</h2>
+    <div class="warn">⚠️ 导出前请先<strong>完全退出游戏</strong>。游戏运行时会覆盖存档。导出的文件需重命名为 <code>slot_1.lua</code> 并替换原档（建议先手动备份原文件）。</div>
+    <div class="export-bar">
+      <button class="btn gold" id="btnExport">⬇ 下载 slot_1_modified.lua</button>
+      <button class="btn" id="btnCopy">复制文本到剪贴板</button>
+      <span class="file-name" id="exportInfo"></span>
+    </div>
+    <div class="changelog hidden" id="changelogBox">
+      <div style="font-weight:700;margin-bottom:6px">本次修改清单</div>
+      <table><thead><tr><th>字段</th><th>原值</th><th>新值</th></tr></thead><tbody id="changelogBody"></tbody></table>
+    </div>
+  </section>
+
+  <!-- 5. 说明 -->
+  <section class="card">
+    <h2><span class="num">?</span> 我们都能改什么</h2>
+    <p class="sub">基于实际存档 <code>slot_1.lua</code> 逐字段核对，标注了安全等级和游戏内可见位置。</p>
+    <table class="help">
+      <thead><tr><th style="width:180px">字段</th><th style="width:64px">等级</th><th>说明 / 游戏内哪里看</th></tr></thead>
+      <tbody>
+        <tr><td><code>gems</code> 宝石</td><td><span class="tag safe">安全</span></td><td>硬通货。主菜单不显示，<strong>进关后右下角商店/内购面板</strong>才看得到。改完进任意关卡查看。</td></tr>
+        <tr><td><code>difficulty</code> 难度</td><td><span class="tag care">谨慎</span></td><td>新游戏选择的难度（0=休闲 1=普通 2=老兵）。改它不影响已玩关卡，主要用于新档。</td></tr>
+        <tr><td><code>levels[N].stars</code> 星星</td><td><span class="tag safe">安全</span></td><td><strong>选关地图每关上方直接显示 1~3 颗星</strong>，最直观的验证项。本次就是改它验证成功的。</td></tr>
+        <tr><td><code>levels[N][1]</code> 难度记录</td><td><span class="tag care">谨慎</span></td><td>该关最高难度记录。改错可能导致关卡状态异常，建议只配合星星一起改。</td></tr>
+        <tr><td><code>upgrades.*</code> 塔升级</td><td><span class="tag safe">安全</span></td><td>弓箭手 / 兵营 / 法师 / 工程师 / 火雨 / 援军 的等级，游戏内升级面板可见。</td></tr>
+        <tr><td><code>heroes.*.xp</code> 英雄经验</td><td><span class="tag safe">安全</span></td><td>13 位英雄各自经验。当前全为 0，拉满后英雄等级/属性会提升。</td></tr>
+        <tr><td><code>heroes.selected</code></td><td><span class="tag safe">安全</span></td><td>当前出战英雄 ID，换人用。</td></tr>
+        <tr><td><code>achievements.*</code> 成就</td><td><span class="tag care">谨慎</span></td><td>成就开关，设 true 直接点亮。可能连带触发成就奖励弹窗。</td></tr>
+        <tr><td><code>achievement_counters.*</code></td><td><span class="tag care">谨慎</span></td><td>成就进度计数（击杀数等）。改很大数字可能让成就瞬间达成。</td></tr>
+        <tr><td><code>seen.*</code> 已见标记</td><td><span class="tag care">谨慎</span></td><td>教程/敌人/塔的图鉴标记。全设已见可关掉新手提示，但也可能跳过说明。</td></tr>
+        <tr><td><code>bag</code> 背包</td><td><span class="tag care">谨慎</span></td><td>当前为空。结构未知，不建议手动塞东西。</td></tr>
+        <tr><td><code>version_string</code></td><td><span class="tag ro">只读</span></td><td>存档版本字符串，改了可能导致存档不兼容，编辑器锁定不让改。</td></tr>
+      </tbody>
+    </table>
+    <p class="sub" style="margin-top:14px">
+      <strong>不能改 / 不支持：</strong>Kingdom Rush 是 Löve2D 引擎，<strong>没有内存修改器链路</strong>（不是 Unity Mono 也不是 RPG Maker），所以"运行中改内存数字"这条路走不通。但存档是明文 Lua，文件编辑这条路完全可行，且更稳定（不崩游戏、不注入）。<code>KingdomTwoCrowns</code> 的存档是压缩二进制，本工具不支持。
+    </p>
+  </section>
+
+  <footer>纯前端离线工具 · 所有解析都在你的浏览器里完成，文件不会上传到任何服务器</footer>
+</main>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+const EXAMPLE = `local obj1 = {
+\t["achievement_counters"] = {
+\t\t["BLOODLUST"] = 1438;
+\t\t["SLAYER"] = 1438;
+\t};
+\t["achievements"] = {
+\t\t["ARMAGGEDON"] = true;
+\t\t["FIRST_BLOOD"] = true;
+\t};
+\t["bag"] = {
+\t};
+\t["difficulty"] = 1;
+\t["gems"] = 745;
+\t["heroes"] = {
+\t\t["selected"] = "hero_gerald";
+\t\t["status"] = {
+\t\t\t["hero_gerald"] = {
+\t\t\t\t["skills"] = {
+\t\t\t\t};
+\t\t\t\t["xp"] = 0;
+\t\t\t};
+\t\t\t["hero_bolin"] = {
+\t\t\t\t["skills"] = {
+\t\t\t\t};
+\t\t\t\t["xp"] = 0;
+\t\t\t};
+\t\t};
+\t};
+\t["levels"] = {
+\t\t[1] = { [1] = 3; ["stars"] = 3; };
+\t\t[2] = { [1] = 3; ["stars"] = 3; };
+\t\t[3] = { [1] = 3; ["stars"] = 2; };
+\t\t[4] = { [1] = 1; ["stars"] = 3; };
+\t\t[5] = { [1] = 1; ["stars"] = 1; };
+\t\t[6] = {
+\t\t};
+\t};
+\t["seen"] = {
+\t\t["TUTORIAL_1"] = true;
+\t\t["enemy_goblin"] = true;
+\t};
+\t["upgrades"] = {
+\t\t["archers"] = 2;
+\t\t["barracks"] = 3;
+\t\t["engineers"] = 0;
+\t\t["mages"] = 4;
+\t\t["rain"] = 0;
+\t\t["reinforcements"] = 0;
+\t};
+\t["version_string"] = "kr1-desktop-6.4.46";
+}
+return obj1
+`;
+
+let originalRoot = null;
+let currentRoot = null;
+const changeLog = new Map();
+const $ = id => document.getElementById(id);
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ---------- Lua table parser ---------- */
+function parseLuaTable(text) {
+  let i = 0;
+  const skipWs = () => { while (i < text.length && /\s/.test(text[i])) i++; };
+  function readString() {
+    // 当前 text[i] === '"'
+    i++;
+    let s = '';
+    while (i < text.length) {
+      const c = text[i++];
+      if (c === '"') break;
+      if (c === '\\') {
+        const n = text[i++];
+        s += (n === 'n' ? '\n' : n === 't' ? '\t' : n);
+      } else s += c;
+    }
+    return s;
+  }
+  function readAtom() {
+    skipWs();
+    const st = i;
+    while (i < text.length && !/[\s,;=\[\]{}]/.test(text[i])) i++;
+    return text.slice(st, i);
+  }
+  function parseValue() {
+    skipWs();
+    const c = text[i];
+    if (c === '{') return parseTable();
+    if (c === '"') return { type: 'string', value: readString() };
+    const atom = readAtom();
+    if (atom === 'true' || atom === 'false') return { type: 'boolean', value: atom === 'true' };
+    if (atom === 'nil') return { type: 'nil', value: null };
+    if (/^-?\d+(\.\d+)?$/.test(atom)) return { type: 'number', value: Number(atom) };
+    return { type: 'string', value: atom };
+  }
+  function parseTable() {
+    skipWs();
+    if (text[i] !== '{') throw new Error('期望 { 于位置 ' + i);
+    i++;
+    const entries = [];
+    while (true) {
+      skipWs();
+      if (i >= text.length) throw new Error('存档不完整：缺少 }');
+      if (text[i] === '}') { i++; break; }
+      let key, keyType;
+      if (text[i] === '[') {
+        i++;
+        skipWs();
+        if (text[i] === '"') { keyType = 'string'; key = readString(); }
+        else { keyType = 'number'; key = Number(readAtom()); }
+        skipWs();
+        if (text[i] !== ']') throw new Error('期望 ] 于位置 ' + i);
+        i++;
+      } else {
+        keyType = 'string';
+        key = readAtom();
+      }
+      skipWs();
+      if (text[i] !== '=') throw new Error('期望 = 于位置 ' + i);
+      i++;
+      const value = parseValue();
+      entries.push({ key, keyType, value });
+      skipWs();
+      if (text[i] === ';' || text[i] === ',') i++;
+    }
+    return { type: 'table', entries };
+  }
+  const m = text.match(/local\s+\w+\s*=\s*\{/);
+  if (!m) throw new Error('未找到 "local obj1 = {" 结构，可能不是有效的存档文件');
+  i = m.index + m[0].length - 1;
+  return parseTable();
+}
+
+function serializeNode(node, depth) {
+  if (node.type === 'table') {
+    const pad = '\t'.repeat(depth);
+    const pad2 = '\t'.repeat(depth + 1);
+    const lines = ['{'];
+    for (const e of node.entries) {
+      const k = e.keyType === 'string' ? '["' + e.key + '"]' : '[' + e.key + ']';
+      lines.push(pad2 + k + ' = ' + serializeNode(e.value, depth + 1) + ';');
+    }
+    lines.push(pad + '}');
+    return lines.join('\n');
+  }
+  if (node.type === 'string') return '"' + String(node.value).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  if (node.type === 'boolean') return node.value ? 'true' : 'false';
+  if (node.type === 'nil') return 'nil';
+  return String(node.value);
+}
+function serializeLua(root) {
+  return 'local obj1 = ' + serializeNode(root, 0) + '\nreturn obj1\n';
+}
+
+/* ---------- path helpers ---------- */
+function pathToSegs(path) {
+  return path.split('.').map(s => /^\d+$/.test(s)
+    ? { key: Number(s), keyType: 'number' }
+    : { key: s, keyType: 'string' });
+}
+function findEntry(node, key, keyType) {
+  if (!node || node.type !== 'table') return null;
+  return node.entries.find(e => e.key === key && e.keyType === keyType) || null;
+}
+function getNode(root, path) {
+  let node = root;
+  for (const seg of pathToSegs(path)) {
+    const e = findEntry(node, seg.key, seg.keyType);
+    if (!e) return null;
+    node = e.value;
+  }
+  return node;
+}
+function setNode(root, path, value) {
+  const segs = pathToSegs(path);
+  let node = root;
+  for (let i = 0; i < segs.length - 1; i++) {
+    const e = findEntry(node, segs[i].key, segs[i].keyType);
+    if (!e || e.value.type !== 'table') return false;
+    node = e.value;
+  }
+  const last = segs[segs.length - 1];
+  const e = findEntry(node, last.key, last.keyType);
+  if (!e) return false;
+  e.value = value;
+  return true;
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function nodeToPlain(node) {
+  if (!node) return null;
+  if (node.type === 'table') {
+    const obj = {};
+    for (const e of node.entries) obj[e.key] = nodeToPlain(e.value);
+    return obj;
+  }
+  return node.value;
+}
+function displayVal(node) {
+  if (!node) return '—';
+  if (node.type === 'table') return '{ ' + node.entries.length + ' 项 }';
+  return String(node.value);
+}
+
+/* ---------- schema / rendering ---------- */
+const UPGRADE_LABELS = {
+  archers: '弓箭手', barracks: '兵营', engineers: '工程师',
+  mages: '法师', rain: '火雨', reinforcements: '援军'
+};
+
+function buildGroups(root) {
+  const groups = [];
+
+  // 核心资源
+  groups.push({ name: '核心资源', icon: '💎', desc: '硬通货与难度', fields: [
+    mkField('gems', '宝石 gems', '进关后右下角商店/内购面板显示，主菜单看不到', 'number', 0, 9999999),
+    mkField('difficulty', '难度 difficulty', '0=休闲 1=普通 2=老兵；主要影响新游戏', 'number', 0, 2)
+  ]});
+
+  // 关卡进度
+  const lvNode = getNode(root, 'levels');
+  const lvFields = [];
+  if (lvNode && lvNode.type === 'table') {
+    for (const e of lvNode.entries) {
+      if (e.keyType !== 'number') continue;
+      lvFields.push(mkField('levels.' + e.key + '.stars', '第 ' + e.key + ' 关 · 星星',
+        '选关地图该关上方直接显示 1~3 颗星', 'number', 0, 3));
+      lvFields.push(mkField('levels.' + e.key + '.' + e.key, '第 ' + e.key + ' 关 · 难度记录',
+        '该关最高难度记录，谨慎修改', 'number', 0, 3));
+    }
+  }
+  groups.push({ name: '关卡进度', icon: '★', desc: '选关地图可见', fields: lvFields, collapsed: false });
+
+  // 防御塔升级
+  const upNode = getNode(root, 'upgrades');
+  const upFields = [];
+  if (upNode && upNode.type === 'table') {
+    for (const e of upNode.entries) {
+      upFields.push(mkField('upgrades.' + e.key, (UPGRADE_LABELS[e.key] || e.key) + ' 等级',
+        '游戏内防御塔升级面板可见', 'number', 0, 99));
+    }
+  }
+  groups.push({ name: '防御塔升级', icon: '🗼', desc: '塔等级，游戏内升级面板可见', fields: upFields });
+
+  // 英雄
+  const heroFields = [];
+  heroFields.push(mkField('heroes.selected', '当前英雄', '出战英雄 ID，如 hero_gerald', 'string'));
+  const statusNode = getNode(root, 'heroes.status');
+  if (statusNode && statusNode.type === 'table') {
+    for (const e of statusNode.entries) {
+      const nm = String(e.key).replace(/^hero_/, '');
+      heroFields.push(mkField('heroes.status.' + e.key + '.xp', '英雄 ' + nm + ' · 经验',
+        '经验拉满可提升英雄等级与属性', 'number', 0, 999999));
+      heroFields.push(mkField('heroes.status.' + e.key + '.skills', '英雄 ' + nm + ' · 技能',
+        '技能表（当前多为空，不建议手动改）', 'readonly'));
+    }
+  }
+  groups.push({ name: '英雄', icon: '⚔', desc: '经验与出战英雄', fields: heroFields, collapsed: true });
+
+  // 成就
+  const achNode = getNode(root, 'achievements');
+  const achFields = [];
+  if (achNode && achNode.type === 'table') {
+    for (const e of achNode.entries) {
+      achFields.push(mkField('achievements.' + e.key, e.key, '成就开关，设 true 直接点亮', 'boolean'));
+    }
+  }
+  const cntNode = getNode(root, 'achievement_counters');
+  if (cntNode && cntNode.type === 'table') {
+    for (const e of cntNode.entries) {
+      achFields.push(mkField('achievement_counters.' + e.key, '计数 · ' + e.key,
+        '成就进度计数（击杀数等），改大可能瞬间达成', 'number', 0, 9999999));
+    }
+  }
+  groups.push({ name: '成就与计数', icon: '🏆', desc: '成就开关与进度', fields: achFields, collapsed: true });
+
+  // 已见标记 + 只读
+  const seenNode = getNode(root, 'seen');
+  const miscFields = [];
+  if (seenNode && seenNode.type === 'table') {
+    for (const e of seenNode.entries) {
+      miscFields.push(mkField('seen.' + e.key, '已见 · ' + e.key,
+        '教程/图鉴标记，全设已见可关掉新手提示', 'boolean'));
+    }
+  }
+  miscFields.push(mkField('version_string', '版本 version_string', '存档版本，只读，改了可能不兼容', 'readonly'));
+  groups.push({ name: '已见标记与只读', icon: '👁', desc: '图鉴标记与版本信息', fields: miscFields, collapsed: true });
+
+  return groups;
+}
+
+function mkField(path, label, hint, type, min, max) {
+  return { path, label, hint, type, min, max };
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderFields() {
+  const groups = buildGroups(currentRoot);
+  const host = $('groups');
+  host.innerHTML = '';
+  for (const g of groups) {
+    const det = document.createElement('details');
+    det.className = 'group';
+    if (g.collapsed === false) det.open = true;
+    const sum = document.createElement('summary');
+    sum.innerHTML = '<span>' + g.icon + '</span><span>' + esc(g.name) +
+      '</span><span class="cnt">' + g.fields.length + ' 项</span>';
+    det.appendChild(sum);
+    const desc = document.createElement('div');
+    desc.className = 'gdesc';
+    desc.textContent = g.desc;
+    det.appendChild(desc);
+    const wrap = document.createElement('div');
+    wrap.className = 'fields';
+    for (const f of g.fields) wrap.appendChild(renderField(f));
+    det.appendChild(wrap);
+    host.appendChild(det);
+  }
+  refreshChangeUI();
+}
+
+function renderField(f) {
+  const node = getNode(currentRoot, f.path);
+  const row = document.createElement('div');
+  row.className = 'field' + (changeLog.has(f.path) ? ' changed' : '');
+  row.dataset.path = f.path;
+
+  const c1 = document.createElement('div');
+  c1.innerHTML = '<div class="label">' + esc(f.label) + '</div><div class="hint">' + esc(f.hint) + '</div>';
+  const c2 = document.createElement('div');
+  const c3 = document.createElement('div');
+  const c4 = document.createElement('div');
+
+  if (f.type === 'readonly') {
+    c2.textContent = displayVal(node);
+    c2.style.cssText = 'font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted)';
+  } else if (f.type === 'boolean') {
+    const sel = document.createElement('select');
+    sel.innerHTML = '<option value="true">true（已达成）</option><option value="false">false（未达成）</option>';
+    sel.value = node && node.value ? 'true' : 'false';
+    sel.dataset.input = '1';
+    c2.appendChild(sel);
+  } else {
+    const inp = document.createElement('input');
+    inp.type = f.type === 'number' ? 'number' : 'text';
+    if (f.min !== undefined) inp.min = f.min;
+    if (f.max !== undefined) inp.max = f.max;
+    inp.value = node ? String(node.value) : '';
+    inp.dataset.input = '1';
+    c2.appendChild(inp);
+  }
+
+  c3.className = 'now';
+  const origNode = getNode(originalRoot, f.path);
+  c3.innerHTML = '原值 <b>' + esc(displayVal(origNode)) + '</b>';
+
+  if (f.type !== 'readonly') {
+    const btn = document.createElement('button');
+    btn.className = 'btn apply';
+    btn.textContent = '应用';
+    btn.onclick = () => applyField(f, row);
+    c4.appendChild(btn);
+  }
+  row.append(c1, c2, c3, c4);
+  return row;
+}
+
+function applyField(f, row) {
+  const input = row.querySelector('[data-input]');
+  let val;
+  if (f.type === 'boolean') val = { type: 'boolean', value: input.value === 'true' };
+  else if (f.type === 'number') {
+    const n = Number(input.value);
+    if (!Number.isFinite(n)) { toast('请输入有效数字'); return; }
+    if (f.min !== undefined && n < f.min) { toast('不能小于 ' + f.min); return; }
+    if (f.max !== undefined && n > f.max) { toast('不能大于 ' + f.max); return; }
+    val = { type: 'number', value: n };
+  } else val = { type: 'string', value: input.value };
+
+  if (!setNode(currentRoot, f.path, val)) { toast('写入失败：' + f.path); return; }
+  const old = displayVal(getNode(originalRoot, f.path));
+  changeLog.set(f.path, { old, now: displayVal(val) });
+  toast('已修改 ' + f.label);
+  renderFields();
+}
+
+function refreshChangeUI() {
+  const n = changeLog.size;
+  $('changeCount').textContent = n ? '（' + n + ' 项已改）' : '';
+  $('exportInfo').textContent = n ? '共 ' + n + ' 项修改' : '尚无修改，可直接导出原档';
+  const box = $('changelogBox');
+  if (!n) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const body = $('changelogBody');
+  body.innerHTML = '';
+  for (const [path, ch] of changeLog) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td><code>' + esc(path) + '</code></td><td>' + esc(ch.old) + '</td><td><b>' + esc(ch.now) + '</b></td>';
+    body.appendChild(tr);
+  }
+}
+
+/* ---------- load / quick actions ---------- */
+function loadText(text, name) {
+  try {
+    const root = parseLuaTable(text);
+    originalRoot = root;
+    currentRoot = clone(root);
+    changeLog.clear();
+    $('fileName').textContent = name;
+    const st = $('status');
+    st.textContent = '解析成功 · ' + root.entries.length + ' 个顶层字段';
+    st.className = 'status ok';
+    $('quickSec').classList.remove('hidden');
+    $('fieldsSec').classList.remove('hidden');
+    $('exportSec').classList.remove('hidden');
+    renderFields();
+    toast('存档载入成功');
+  } catch (e) {
+    const st = $('status');
+    st.textContent = '解析失败：' + e.message;
+    st.className = 'status err';
+    toast('解析失败，请确认是有效的 slot_1.lua');
+  }
+}
+
+function quickSet(path, value, label) {
+  const nodeType = typeof value === 'boolean' ? 'boolean' : 'number';
+  if (setNode(currentRoot, path, { type: nodeType, value })) {
+    const old = displayVal(getNode(originalRoot, path));
+    changeLog.set(path, { old, now: String(value) });
+  } else {
+    console.warn('skip', path);
+  }
+}
+function runQuick(act) {
+  if (!currentRoot) { toast('请先载入存档'); return; }
+  if (act === 'reset') {
+    currentRoot = clone(originalRoot);
+    changeLog.clear();
+    renderFields();
+    toast('已恢复原值');
+    return;
+  }
+  if (act === 'gems') quickSet('gems', 9999, '宝石');
+  if (act === 'stars') {
+    const lv = getNode(currentRoot, 'levels');
+    if (lv) for (const e of lv.entries) {
+      if (e.keyType === 'number' && e.value.type === 'table') {
+        quickSet('levels.' + e.key + '.stars', 3, '星星');
+      }
+    }
+  }
+  if (act === 'upgrades') {
+    const up = getNode(currentRoot, 'upgrades');
+    if (up) for (const e of up.entries) quickSet('upgrades.' + e.key, 4, '升级');
+  }
+  if (act === 'xp') {
+    const hs = getNode(currentRoot, 'heroes.status');
+    if (hs) for (const e of hs.entries) quickSet('heroes.status.' + e.key + '.xp', 9999, '经验');
+  }
+  if (act === 'achv') {
+    const ac = getNode(currentRoot, 'achievements');
+    if (ac) for (const e of ac.entries) quickSet('achievements.' + String(e.key), true, '成就');
+  }
+  if (act === 'seen') {
+    const sn = getNode(currentRoot, 'seen');
+    if (sn) for (const e of sn.entries) quickSet('seen.' + String(e.key), true, '已见');
+  }
+  renderFields();
+  toast('快捷修改完成，共 ' + changeLog.size + ' 项');
+}
+
+/* ---------- export ---------- */
+function exportText() {
+  if (!currentRoot) { toast('请先载入存档'); return ''; }
+  return serializeLua(currentRoot);
+}
+$('btnExport').onclick = () => {
+  const text = exportText();
+  if (!text) return;
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'slot_1_modified.lua';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('已下载，记得重命名为 slot_1.lua 并替换原档');
+};
+$('btnCopy').onclick = async () => {
+  const text = exportText();
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('已复制到剪贴板');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('已复制到剪贴板');
+  }
+};
+
+/* ---------- events ---------- */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+$('btnPick').onclick = () => fileInput.click();
+$('btnDemo').onclick = () => loadText(EXAMPLE, '示例存档（内置）');
+fileInput.onchange = () => {
+  const f = fileInput.files[0];
+  if (f) readFile(f);
+};
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => {
+  e.preventDefault();
+  drop.classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f) readFile(f);
+};
+function readFile(f) {
+  const r = new FileReader();
+  r.onload = () => loadText(String(r.result), f.name);
+  r.onerror = () => toast('文件读取失败');
+  r.readAsText(f, 'utf-8');
+}
+document.querySelectorAll('.quick').forEach(b => {
+  b.onclick = () => runQuick(b.dataset.act);
+});
+</script>
+</body>
+</html>
